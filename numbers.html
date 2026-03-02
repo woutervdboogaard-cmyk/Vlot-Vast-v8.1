@@ -1,0 +1,200 @@
+<!doctype html><html lang="nl"><head>
+<meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Getallen Avontuur</title><link rel="stylesheet" href="./assets/styles.css"/></head>
+<body><div class="container">
+<div class="topbar"><div class="brand"><div class="logo"></div><div><h1>Getallen Avontuur</h1><div class="subtitle">Rustig oefenen. Geen timer. Slim herhalen.</div></div></div>
+<div class="row"><a class="pill" href="./index.html">🏠 Start</a><a class="pill" href="./rewards.html">🎁 Stickers</a></div></div>
+
+<div class="card" id="startCard">
+  <div class="stage"><div class="stageHeader"><div class="mascotWrap"><img src="./assets/mascot_fox.svg" onerror="this.onerror=null;this.src='data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2010%2010%27%3E%3Ccircle%20cx%3D%275%27%20cy%3D%275%27%20r%3D%275%27%20fill%3D%27%23fb7185%27/%3E%3C/svg%3E%0A';"/></div>
+  <div><div class="question">Klaar om te starten?</div><p class="hint">Tik op START (dan mag de stem praten).</p></div></div></div>
+  <button class="btn btn-primary btn-xl" id="startBtn">▶️ START AVONTUUR</button>
+</div>
+
+<div class="card" id="gameCard" style="display:none;">
+  <div class="row"><span class="pill" id="pillRound">Ronde</span><span class="pill" id="pillProfile">👤</span>
+        <span class="pill" id="pillLevel">⭐ Level</span><span class="spacer"></span>
+  <button class="btn btn-ghost" id="repeatBtn">🔊 Herhaal</button><a class="btn btn-ghost" href="./index.html">Stop</a></div>
+  <div class="progress"><div id="bar"></div></div>
+
+  <div class="stage"><div class="stageHeader"><div class="mascotWrap" id="mascotWrap"><img src="./assets/mascot_fox.svg" onerror="this.onerror=null;this.src='data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2010%2010%27%3E%3Ccircle%20cx%3D%275%27%20cy%3D%275%27%20r%3D%275%27%20fill%3D%27%23fb7185%27/%3E%3C/svg%3E%0A';"/></div>
+  <div><div class="question" id="question">…</div><p class="hint" id="hint">…</p></div></div></div>
+
+  <div class="options" id="options"></div>
+  <div class="toast" id="toast"></div>
+</div>
+</div>
+
+<script src="./assets/app.js"></script>
+<script>
+const state = loadState();
+const profileData = getActiveProfile(state);
+const activeProfile = state.profiles.find(p=>p.id===state.settings.activeProfileId);
+document.getElementById("pillProfile").textContent = "👤 " + (activeProfile?.name||"");
+
+const roundsTotal = state.settings.sessionRounds ?? 8;
+let round=0, correctCount=0, lastSpoken="", current=null;
+
+const startCard=document.getElementById("startCard");
+const gameCard=document.getElementById("gameCard");
+const pillRound=document.getElementById("pillRound");
+const bar=document.getElementById("bar");
+const questionEl=document.getElementById("question");
+const hintEl=document.getElementById("hint");
+const optionsEl=document.getElementById("options");
+const toast=document.getElementById("toast");
+const mascotWrap=document.getElementById("mascotWrap");
+
+const animalEmos=["🐞","🐝","🐸","🐱","🐶","🐼","🦊","🦁","🐢","🐧","🦉","🐳","🦖"];
+const dieFaces={1:"⚀",2:"⚁",3:"⚂",4:"⚃",5:"⚄",6:"⚅"};
+
+function setToast(kind,text){
+  toast.className="toast show "+(kind==="good"?"good":"bad");
+  toast.textContent=text;
+}
+function clearToast(){toast.className="toast";toast.textContent="";}
+function flash(kind){
+  mascotWrap.classList.remove("good","bad"); void mascotWrap.offsetWidth;
+  mascotWrap.classList.add(kind); setTimeout(()=>mascotWrap.classList.remove(kind),420);
+}
+
+function dots(n){
+  if(n===0) return "∅";
+  const dot="●";
+  const patterns={1:[1],2:[2],3:[3],4:[2,2],5:[2,3],6:[3,3],7:[3,4],8:[4,4],9:[4,5],10:[5,5]};
+  const rows=patterns[n]||[n];
+  return rows.map(c=>Array(c).fill(dot).join(" ")).join("\n");
+}
+function animals(n){
+  if(n===0) return "∅";
+  const emo=choice(animalEmos);
+  const cols=n<=6?3:5;
+  const a=Array(n).fill(emo);
+  const lines=[];
+  for(let i=0;i<a.length;i+=cols) lines.push(a.slice(i,i+cols).join(" "));
+  return lines.join("\n");
+}
+function rep(n,mode){
+  if(mode==="digit") return String(n);
+  if(mode==="dice") return (n>=1 && n<=6) ? dieFaces[n] : dots(n);
+  if(mode==="animals") return animals(n);
+  return dots(n);
+}
+function pickNumber(){
+  const keys=Array.from({length:11},(_,i)=>String(i));
+  return parseInt(pickAdaptiveKey(keys, profileData.stats.numbers),10);
+}
+function makeTask(){
+  const pool = ["find","find","find","more","less"];
+  const t = choice(pool);
+
+  ,(_,i)=>i));
+    const b = choice(Array.from({length:maxSum+1},(_,i)=>i).filter(x=>a+x<=maxSum));
+    const target = a + b;
+    const distract = shuffle(Array.from({length:maxSum+1},(_,i)=>i).filter(x=>x!==target)).slice(0,2);
+    const options = shuffle([
+      {val:target, ok:true, mode:"digit"},
+      {val:distract[0], ok:false, mode:"digit"},
+      {val:distract[1], ok:false, mode:"digit"},
+    ]);
+    return {type:"add", a, b, target, options};
+  }
+
+  if(t==="find"){
+    const target=pickNumber();
+    const distract=shuffle(Array.from({length:11},(_,i)=>i).filter(x=>x!==target)).slice(0,2);
+    const modes=shuffle(["digit","dice","animals","dots"]).slice(0,3);
+    const options=shuffle([
+      {val:target, ok:true, mode:modes[0]},
+      {val:distract[0], ok:false, mode:modes[1]},
+      {val:distract[1], ok:false, mode:modes[2]},
+    ]);
+    return {type:"find", target, options};
+  }
+  if(t==="more"){
+    const base=choice([0,1,2,3,4,5,6,7,8,9]);
+    const target=base+1;
+    const distract=shuffle(Array.from({length:11},(_,i)=>i).filter(x=>x!==target)).slice(0,2);
+    return {type:"more", base, target, options: shuffle([
+      {val:target, ok:true, mode:"digit"},
+      {val:distract[0], ok:false, mode:"digit"},
+      {val:distract[1], ok:false, mode:"digit"},
+    ])};
+  }
+  const base=choice([1,2,3,4,5,6,7,8,9,10]);
+  const target=base-1;
+  const distract=shuffle(Array.from({length:11},(_,i)=>i).filter(x=>x!==target)).slice(0,2);
+  return {type:"less", base, target, options: shuffle([
+    {val:target, ok:true, mode:"digit"},
+    {val:distract[0], ok:false, mode:"digit"},
+    {val:distract[1], ok:false, mode:"digit"},
+  ])};
+}
+function speakTask(task){
+  if(task.type==="find") lastSpoken = `Waar zie je ${task.target}?`;
+  else if(task.type==="more") lastSpoken = `Wat is één meer dan ${task.base}?`;
+  else lastSpoken = `Wat is één minder dan ${task.base}?`;
+  speakNL(lastSpoken, state.settings.voiceName);
+}
+function render(){
+  clearToast();
+  round += 1;
+  pillRound.textContent = `Ronde ${round}/${roundsTotal}`;
+  bar.style.width = `${Math.round((round-1)/roundsTotal*100)}%`;
+  current = makeTask();
+
+  if(current.type==="find"){ questionEl.textContent=`Waar zie je ${current.target}?`; hintEl.textContent="Kies het juiste vak."; }
+  if(current.type==="more"){ questionEl.textContent=`Eén meer dan ${current.base} is…`; hintEl.textContent="Neem je tijd."; }
+  if(current.type==="less"){ questionEl.textContent=`Eén minder dan ${current.base} is…`; hintEl.textContent="Neem je tijd."; }
+
+  optionsEl.innerHTML="";
+  current.options.forEach((o,idx)=>{
+    const div=document.createElement("div");
+    div.className="option "+(idx%2===0?"":"alt");
+    div.innerHTML = `<div class="pre">${rep(o.val,o.mode)}</div>`;
+    div.addEventListener("click", ()=>grade(o.ok));
+    optionsEl.appendChild(div);
+  });
+  speakTask(current);
+}
+function grade(ok, key){
+  const s=ensureStat(profileData.stats.numbers, String(key));
+  s.seen += 1;
+  if(ok){
+    s.correct += 1; s.streak += 1; correctCount += 1;
+    flash("good"); spark();
+    setToast("good", choice(["Yes! ✅","Goed gedaan! 🌟","Top! 🎉"]));
+    speakNL(choice(["Goed zo!","Ja!","Netjes!"]), state.settings.voiceName);
+  }else{
+    s.streak = 0;
+    flash("bad");
+    setToast("bad", choice(["Bijna 🙂","Niet erg. Nog een keer.","Rustig kijken."]));
+    speakNL(choice(["Bijna.","Nog een keer.","Niet erg."]), state.settings.voiceName);
+  }
+  const prog = addXP(state, profileData, ok ? 10 : 2);
+      const pl=document.getElementById("pillLevel");
+      if(pl) pl.textContent = `⭐ Level ${profileData.progress.level} • nog ${xpToNext(profileData.progress.level, profileData.progress.xp)} XP`;
+      if(prog.leveledUp){ confetti(); setToast("good", `Level omhoog! ⭐ Level ${prog.level}`); }
+      saveState(state);
+  setTimeout(()=>{ (round>=roundsTotal)?finish():render(); }, 650);
+}
+function finish(){
+  profileData.sessions.completed += 1;
+  const acc = correctCount/roundsTotal;
+  const good = acc >= (state.settings.stickerThreshold ?? 0.7);
+  if(good) profileData.sessions.good += 1;
+  let earned=null;
+  if(!state.settings.requireGoodForSticker || good){ earned=awardSticker(profileData); confetti(); }
+  saveState(state);
+  const p=new URLSearchParams(); p.set("acc", String(Math.round(acc*100))); p.set("good", good?"1":"0"); if(earned) p.set("sticker", earned.id);
+  window.location.href="./rewards.html?"+p.toString();
+}
+document.getElementById("startBtn").addEventListener("click", ()=>{
+  if(!state.settings.voiceName){ const pick=autoPickSiriFemale(); if(pick){ state.settings.voiceName=pick; saveState(state);} }
+  speakNL("We gaan spelen!", state.settings.voiceName);
+  startCard.style.display="none"; gameCard.style.display="block";
+  render();
+});
+document.getElementById("repeatBtn").addEventListener("click", ()=>{ if(lastSpoken) speakNL(lastSpoken, state.settings.voiceName); });
+</script></body></html>
+

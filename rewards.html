@@ -1,0 +1,55 @@
+<!doctype html><html lang="nl"><head>
+<meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Stickerboek</title><link rel="stylesheet" href="./assets/styles.css"/></head>
+<body><div class="container">
+<div class="topbar"><div class="brand"><div class="logo"></div><div><h1>Stickerboek</h1><div class="subtitle">Wordt bewaard per profiel op dit apparaat.</div></div></div>
+<div class="row"><a class="pill" href="./index.html">🏠 Start</a><a class="pill" href="./parent.html">👨‍👩‍👧 Ouder</a></div></div>
+
+<div class="card">
+  <div class="row"><div style="font-weight:1100;">Profiel</div><select id="profileSel"></select><span class="spacer"></span><button class="btn btn-ghost" id="resetBtn">Reset stickers</button></div>
+  <div class="stage"><div class="stageHeader"><div class="mascotWrap"><img src="./assets/mascot_fox.svg" onerror="this.onerror=null;this.src='data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2010%2010%27%3E%3Ccircle%20cx%3D%275%27%20cy%3D%275%27%20r%3D%275%27%20fill%3D%27%23fb7185%27/%3E%3C/svg%3E%0A';"/></div>
+  <div><div class="question" id="summary">Jouw stickers</div><p class="hint" id="meta">—</p></div></div></div>
+  <div class="stickers" id="grid"></div>
+</div>
+</div>
+<script src="./assets/app.js"></script>
+<script>
+const state=loadState();
+const sel=document.getElementById("profileSel");
+const grid=document.getElementById("grid");
+const summary=document.getElementById("summary");
+const meta=document.getElementById("meta");
+
+function render(){
+  sel.innerHTML="";
+  state.profiles.forEach(p=>{const o=document.createElement("option");o.value=p.id;o.textContent=p.name;sel.appendChild(o);});
+  sel.value=state.settings.activeProfileId;
+
+  const data=getActiveProfile(state);
+  const p=state.profiles.find(x=>x.id===state.settings.activeProfileId);
+  summary.textContent=`Stickers van ${p?.name||""}`;
+  meta.textContent=`Sessies: ${data.sessions.completed} • Goed: ${data.sessions.good} • Stickers: ${data.stickers.length}`;
+
+  grid.innerHTML="";
+  if(data.stickers.length===0){
+    grid.innerHTML=`<div class="hint" style="grid-column:1/-1;font-size:16px;font-weight:1100;">Nog geen stickers. Speel een sessie!</div>`;
+    return;
+  }
+  data.stickers.forEach(id=>{
+    const s=stickerById(id);
+    const div=document.createElement("div");
+    div.className="sticker";
+    div.innerHTML=`<div class="img">${s?.emo||"⭐"}</div><div class="name">${s?.name||id}</div>`;
+    grid.appendChild(div);
+  });
+}
+sel.addEventListener("change", ()=>{ setActiveProfile(state, sel.value); render(); });
+document.getElementById("resetBtn").addEventListener("click", ()=>{
+  if(!confirm("Stickers voor dit profiel wissen?")) return;
+  const data=getActiveProfile(state); data.stickers=[]; saveState(state); render();
+});
+const params=new URLSearchParams(window.location.search);
+if(params.get("sticker")) confetti();
+render();
+</script></body></html>
+

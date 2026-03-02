@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Vlot & Vast</title>
+  <link rel="manifest" href="./manifest.json"/>
+  <link rel="stylesheet" href="./assets/styles.css"/>
+</head>
+<body>
+  <div class="container">
+    <div class="topbar">
+      <div class="brand">
+        <div class="logo"></div>
+        <div>
+          <h1>Vlot & Vast</h1>
+          <div class="subtitle">Speels oefenen • korte sessies • groei met levels</div>
+        </div>
+      </div>
+      <div class="row">
+        <span class="pill" id="pillProfile">👤</span>
+        <span class="pill" id="pillLevel">⭐ Level</span>
+        <a class="pill" href="./rewards.html">🎁 Stickers</a>
+        <a class="pill" href="./parent.html">🔒 Ouder</a>
+      </div>
+    </div>
+
+    <div class="hero">
+      <div class="heroLeft card">
+        <div class="heroTitle">Kies een avontuur</div>
+        <p class="heroText">Vosje helpt je oefenen. Elke goede opdracht geeft XP. Bij een nieuw level krijg je confetti 🎉</p>
+
+        <button class="bigBtn btnNums" id="goNumbers">
+          <span>🔢 Cijfers</span>
+          <span class="btnIcon"><img src="./assets/icon_numbers.svg" alt="cijfers"/></span>
+        </button>
+
+        <div style="height:10px"></div>
+
+        <button class="bigBtn btnLets" id="goLetters">
+          <span>🔤 Letters</span>
+          <span class="btnIcon"><img src="./assets/icon_letters.svg" alt="letters"/></span>
+        </button>
+
+        <div class="map">
+          <div class="path">
+            <div class="pathTitle">Jouw pad</div>
+            <div class="pathSub">Eerst basis → daarna klanken (optioneel) → later woordjes.</div>
+            <div class="nodes" id="nodes"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="heroRight card">
+        <div class="sparkle"></div>
+        <div style="display:flex; gap:10px; align-items:center;">
+          <div class="mascotWrap"><img src="./assets/mascot_fox.svg" onerror="this.onerror=null;this.src='data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2010%2010%27%3E%3Ccircle%20cx%3D%275%27%20cy%3D%275%27%20r%3D%275%27%20fill%3D%27%23fb7185%27/%3E%3C/svg%3E%0A';" alt="vosje"/></div>
+          <div>
+            <div style="font-weight:1000; font-size:16px;">Vosje zegt:</div>
+            <div style="color:var(--muted); font-weight:700;">“Druk op Start en probeer rustig.”</div>
+          </div>
+        </div>
+
+        <img class="mascot" src="./assets/mascot_fox.svg" onerror="this.onerror=null;this.src='data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2010%2010%27%3E%3Ccircle%20cx%3D%275%27%20cy%3D%275%27%20r%3D%275%27%20fill%3D%27%23fb7185%27/%3E%3C/svg%3E%0A';" alt="vosje animatie"/>
+
+        <div class="stage" style="margin-top:14px;">
+          <div class="question" style="font-size:18px;">Start tip</div>
+          <p class="hint">Op iPad/iPhone moet je eerst ergens klikken voordat de stem mag praten.</p>
+          <div class="row" style="margin-top:12px;">
+            <button class="btn btn-secondary" id="btnHello">🎧 Laat vosje praten</button>
+            <span class="spacer"></span>
+            <button class="btn btn-ghost" id="btnReset">🧹 Reset dit apparaat</button>
+          </div>
+          <div class="toast" id="toast"></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script src="./assets/app.js"></script>
+  <script>
+    const state = loadState();
+    const pd = getActiveProfile(state);
+    ensureProgress(pd);
+
+    const active = state.profiles.find(p=>p.id===state.settings.activeProfileId);
+    document.getElementById("pillProfile").textContent = "👤 " + (active?.name || "");
+    document.getElementById("pillLevel").textContent = `⭐ Level ${pd.progress.level} • nog ${xpToNext(pd.progress.level, pd.progress.xp)} XP`;
+
+    function setToast(kind, text){
+      const t = document.getElementById("toast");
+      t.className = "toast show " + (kind==="good"?"good":"bad");
+      t.textContent = text;
+    }
+
+    const nodes = document.getElementById("nodes");
+    for(let i=1;i<=5;i++){
+      const d = document.createElement("div");
+      d.className = "node " + (i < pd.progress.level ? "done" : (i===pd.progress.level ? "next" : "lock"));
+      d.textContent = i < pd.progress.level ? "✓" : (i===pd.progress.level ? i : "🔒");
+      nodes.appendChild(d);
+    }
+
+    document.getElementById("goNumbers").addEventListener("click", ()=>{ window.location.href = "./numbers.html"; });
+    document.getElementById("goLetters").addEventListener("click", ()=>{ window.location.href = "./letters.html"; });
+
+    document.getElementById("btnHello").addEventListener("click", ()=>{
+      speakNL("Hoi! Ik ben Vosje. Kies cijfers of letters en oefen rustig.", state.settings.voiceName);
+      setToast("good","Stem gestart ✅");
+    });
+
+    document.getElementById("btnReset").addEventListener("click", ()=>{
+      if(!confirm("Alles wissen op dit apparaat?")) return;
+      localStorage.clear();
+      setToast("good","Opgeschoond. Herlaad de pagina.");
+    });
+
+    if("serviceWorker" in navigator){
+      navigator.serviceWorker.register("./sw.js").catch(()=>{});
+    }
+  </script>
+</body>
+</html>

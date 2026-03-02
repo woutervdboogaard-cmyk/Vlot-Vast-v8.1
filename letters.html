@@ -1,0 +1,176 @@
+<!doctype html><html lang="nl"><head>
+<meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Letter Missie</title><link rel="stylesheet" href="./assets/styles.css"/></head>
+<body><div class="container">
+<div class="topbar"><div class="brand"><div class="logo"></div><div><h1>Letter Missie</h1><div class="subtitle">Luister, kies, en schrijf.</div></div></div>
+<div class="row"><a class="pill" href="./index.html">🏠 Start</a><a class="pill" href="./rewards.html">🎁 Stickers</a></div></div>
+
+<div class="card" id="startCard">
+  <div class="stage"><div class="stageHeader"><div class="mascotWrap"><img src="./assets/mascot_fox.svg" onerror="this.onerror=null;this.src='data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2010%2010%27%3E%3Ccircle%20cx%3D%275%27%20cy%3D%275%27%20r%3D%275%27%20fill%3D%27%23fb7185%27/%3E%3C/svg%3E%0A';"/></div>
+  <div><div class="question">Klaar om te starten?</div><p class="hint">Tik op START (dan mag de stem praten).</p></div></div></div>
+  <button class="btn btn-secondary btn-xl" id="startBtn">▶️ START MISSIE</button>
+</div>
+
+<div class="card" id="gameCard" style="display:none;">
+  <div class="row"><span class="pill" id="pillRound">Ronde</span><span class="pill" id="pillProfile">👤</span>
+        <span class="pill" id="pillLevel">⭐ Level</span><span class="spacer"></span>
+  <button class="btn btn-ghost" id="repeatBtn">🔊 Herhaal</button><a class="btn btn-ghost" href="./index.html">Stop</a></div>
+  <div class="progress"><div id="bar"></div></div>
+
+  <div class="stage"><div class="stageHeader"><div class="mascotWrap" id="mascotWrap"><img src="./assets/mascot_fox.svg" onerror="this.onerror=null;this.src='data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2010%2010%27%3E%3Ccircle%20cx%3D%275%27%20cy%3D%275%27%20r%3D%275%27%20fill%3D%27%23fb7185%27/%3E%3C/svg%3E%0A';"/></div>
+  <div><div class="question" id="question">…</div><p class="hint" id="hint">…</p></div></div></div>
+
+  <div id="playArea"></div>
+  <div class="toast" id="toast"></div>
+</div>
+</div>
+
+<script src="./assets/app.js"></script>
+<script>
+const state=loadState();
+const profileData=getActiveProfile(state);
+const activeProfile=state.profiles.find(p=>p.id===state.settings.activeProfileId);
+document.getElementById("pillProfile").textContent="👤 "+(activeProfile?.name||"");
+
+const letters="abcdefghijklmnopqrstuvwxyz".split("");
+const roundsTotal=state.settings.sessionRounds ?? 8;
+let round=0, correctCount=0, lastSpoken="", current=null;
+
+const startCard=document.getElementById("startCard");
+const gameCard=document.getElementById("gameCard");
+const pillRound=document.getElementById("pillRound");
+const bar=document.getElementById("bar");
+const questionEl=document.getElementById("question");
+const hintEl=document.getElementById("hint");
+const playArea=document.getElementById("playArea");
+const toast=document.getElementById("toast");
+const mascotWrap=document.getElementById("mascotWrap");
+
+function setToast(kind,text){toast.className="toast show "+(kind==="good"?"good":"bad");toast.textContent=text;}
+function clearToast(){toast.className="toast";toast.textContent="";}
+function flash(kind){mascotWrap.classList.remove("good","bad");void mascotWrap.offsetWidth;mascotWrap.classList.add(kind);setTimeout(()=>mascotWrap.classList.remove(kind),420);}
+
+function pickLetter(){ return pickAdaptiveKey(letters, profileData.stats.letters); }
+function makeTask(){
+  const t=choice(["recognize","sound","recognize","write"]);
+  const target=pickLetter();
+  const distract=shuffle(letters.filter(l=>l!==target)).slice(0,2);
+  const opts=shuffle([target,distract[0],distract[1]]);
+  return {type:t,target,options:opts};
+}
+function speakTask(task){
+  if(task.type==="digraph"){
+    lastSpoken = `Welke klank zie je: ${task.target}?`;
+    speakNL(lastSpoken, state.settings.voiceName);
+    return;
+  }
+  const sound = letterSounds[task.target] || task.target;
+  if(task.type==="sound"){
+    lastSpoken = `Welke letter hoor je: ${sound}?`;
+  }else if(task.type==="write"){
+    lastSpoken = `Schrijf de letter ${sound}.`;
+  }else{
+    lastSpoken = `Waar is de letter ${sound}?`;
+  }
+  speakNL(lastSpoken, state.settings.voiceName);
+}
+function renderOptions(task){
+  playArea.innerHTML=`<div class="options" id="opts"></div>`;
+  const optsEl=document.getElementById("opts");
+  task.options.forEach((l,idx)=>{
+    const div=document.createElement("div");
+    div.className="option "+(idx%2===0?"":"alt");
+    div.style.fontSize="56px";
+    div.textContent=l;
+    div.addEventListener("click", ()=>grade(l===task.target));
+    optsEl.appendChild(div);
+  });
+}
+function renderWriting(letter){
+  playArea.innerHTML = `
+    <div class="canvasWrap">
+      <div class="canvasStack">
+        <div class="ghostLetter">${letter}</div>
+        <canvas id="c"></canvas>
+      </div>
+      <div class="bigActionRow">
+        <button class="btn btn-danger" id="clearBtn">🧽 WISSEN</button>
+        <button class="btn btn-primary" id="doneBtn">✅ KLAAR</button>
+      </div>
+      <p class="hint">Tip: het hoeft niet perfect te zijn.</p>
+    </div>`;
+  const canvas=document.getElementById("c");
+  const ctx=canvas.getContext("2d");
+  function resize(){
+    const rect=canvas.getBoundingClientRect();
+    const dpr=window.devicePixelRatio||1;
+    canvas.width=Math.floor(rect.width*dpr);
+    canvas.height=Math.floor(rect.height*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    ctx.lineCap="round";ctx.lineJoin="round";
+    ctx.lineWidth=12;ctx.strokeStyle="#fb7185";
+  }
+  resize();
+  window.addEventListener("resize", resize, {passive:true});
+  let drawing=false, strokes=0, last=null;
+  function pos(e){const r=canvas.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top};}
+  canvas.addEventListener("pointerdown",(e)=>{drawing=true;last=pos(e);strokes++;});
+  canvas.addEventListener("pointermove",(e)=>{if(!drawing) return;e.preventDefault();const p=pos(e);ctx.beginPath();ctx.moveTo(last.x,last.y);ctx.lineTo(p.x,p.y);ctx.stroke();last=p;},{passive:false});
+  canvas.addEventListener("pointerup",()=>{drawing=false;last=null;});
+  canvas.addEventListener("pointercancel",()=>{drawing=false;last=null;});
+  document.getElementById("clearBtn").addEventListener("click", ()=>{ctx.clearRect(0,0,canvas.width,canvas.height);strokes=0;});
+  document.getElementById("doneBtn").addEventListener("click", ()=>{grade(strokes>0);});
+}
+function render(){
+  clearToast();
+  round += 1;
+  pillRound.textContent=`Ronde ${round}/${roundsTotal}`;
+  bar.style.width=`${Math.round((round-1)/roundsTotal*100)}%`;
+  current=makeTask();
+  const sound=letterSounds[current.target]||current.target;
+  if(current.type==="sound"){questionEl.textContent="Luister goed…";hintEl.textContent="Tik de juiste letter.";renderOptions(current);}
+  else if(current.type==="write"){questionEl.textContent="Schrijven!";hintEl.textContent="Met je vinger of stylus.";renderWriting(current.target);}
+  else {questionEl.textContent=`Zoek: ${sound}`;hintEl.textContent="Tik de juiste letter.";renderOptions(current);}
+  speakTask(current);
+}
+function grade(ok){
+  const s=ensureStat(profileData.stats.letters, String(current.target));
+  s.seen += 1;
+  if(ok){
+    s.correct += 1; s.streak += 1; correctCount += 1;
+    flash("good"); spark();
+    setToast("good", choice(["Goed! ✅","Yes! 🌟","Top! 🎉"]));
+    speakNL(choice(["Goed zo!","Ja!","Netjes!"]), state.settings.voiceName);
+  }else{
+    s.streak = 0;
+    flash("bad");
+    setToast("bad", choice(["Bijna 🙂","Niet erg. Nog een keer.","Rustig kijken."]));
+    speakNL(choice(["Bijna.","Nog een keer.","Niet erg."]), state.settings.voiceName);
+  }
+  const prog = addXP(state, profileData, ok ? 10 : 2);
+      const pl=document.getElementById("pillLevel");
+      if(pl) pl.textContent = `⭐ Level ${profileData.progress.level} • nog ${xpToNext(profileData.progress.level, profileData.progress.xp)} XP`;
+      if(prog.leveledUp){ confetti(); setToast("good", `Level omhoog! ⭐ Level ${prog.level}`); }
+      saveState(state);
+  setTimeout(()=>{ (round>=roundsTotal)?finish():render(); }, 650);
+}
+function finish(){
+  profileData.sessions.completed += 1;
+  const acc=correctCount/roundsTotal;
+  const good=acc >= (state.settings.stickerThreshold ?? 0.7);
+  if(good) profileData.sessions.good += 1;
+  let earned=null;
+  if(!state.settings.requireGoodForSticker || good){ earned=awardSticker(profileData); confetti(); }
+  saveState(state);
+  const p=new URLSearchParams(); p.set("acc", String(Math.round(acc*100))); p.set("good", good?"1":"0"); if(earned) p.set("sticker", earned.id);
+  window.location.href="./rewards.html?"+p.toString();
+}
+document.getElementById("startBtn").addEventListener("click", ()=>{
+  if(!state.settings.voiceName){ const pick=autoPickSiriFemale(); if(pick){ state.settings.voiceName=pick; saveState(state);} }
+  speakNL("We gaan spelen!", state.settings.voiceName);
+  startCard.style.display="none"; gameCard.style.display="block";
+  render();
+});
+document.getElementById("repeatBtn").addEventListener("click", ()=>{ if(lastSpoken) speakNL(lastSpoken, state.settings.voiceName); });
+</script></body></html>
+

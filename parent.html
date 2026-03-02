@@ -1,0 +1,154 @@
+<!doctype html><html lang="nl"><head>
+<meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Ouder</title><link rel="stylesheet" href="./assets/styles.css"/></head>
+<body><div class="container">
+<div class="topbar"><div class="brand"><div class="logo"></div><div><h1>Ouder</h1><div class="subtitle">Instellingen en profielen.</div></div></div>
+<div class="row"><a class="pill" href="./index.html">🏠 Start</a><a class="pill" href="./rewards.html">🎁 Stickerboek</a></div></div>
+
+<div class="card" id="lockCard">
+  <div class="stage"><div class="stageHeader"><div class="mascotWrap"><img src="./assets/mascot_fox.svg" onerror="this.onerror=null;this.src='data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2010%2010%27%3E%3Ccircle%20cx%3D%275%27%20cy%3D%275%27%20r%3D%275%27%20fill%3D%27%23fb7185%27/%3E%3C/svg%3E%0A';"/></div>
+  <div><div class="question">Pincode</div><p class="hint">Vul 4 cijfers in om verder te gaan.</p></div></div></div>
+  <div class="row" style="margin-top:12px;"><input id="pinInput" inputmode="numeric" maxlength="4" placeholder="••••" style="flex:1;"/><button class="btn btn-secondary" id="unlockBtn">Ontgrendel</button></div>
+  <div class="toast" id="lockToast"></div>
+  <p class="hint" style="margin-top:10px;">Standaard pincode: <b>1234</b></p>
+</div>
+
+<div class="card" id="settingsCard" style="display:none;">
+  <div class="row"><span class="pill" id="pillProfile">👤</span><span class="spacer"></span><button class="btn btn-danger" id="resetAllBtn">Reset alles</button></div>
+
+  <div class="stage"><div class="question">Instellingen</div><p class="hint">Alles wordt lokaal opgeslagen (offline).</p></div>
+
+  <div class="row" style="margin-top:12px;">
+    <div style="font-weight:1100;">Rondes per sessie</div>
+    <select id="rounds"><option value="6">6</option><option value="8">8</option><option value="10">10</option><option value="12">12</option></select>
+    <span class="spacer"></span>
+    <div style="font-weight:1100;">Sticker-regel</div>
+    <select id="stickRule"><option value="1">Sticker bij “goed”</option><option value="0">Altijd sticker</option></select>
+  </div>
+
+  <div class="row" style="margin-top:12px;">
+    <div style="font-weight:1100;">Stem (NL)</div>
+    <select id="voiceSel" style="min-width:260px;"><option value="">Automatisch</option></select>
+    <button class="btn btn-warn" id="pickSiriBtn">⭐ Siri (als kan)</button>
+    <button class="btn btn-ghost" id="testVoiceBtn">Test</button>
+  </div>
+  <p class="hint">iOS: spraak werkt pas na tik/klik (Test of START).</p>
+
+  <div class="row" style="margin-top:12px;">
+    <div style="font-weight:1100;">Nieuwe pincode</div>
+    <input id="newPin" inputmode="numeric" maxlength="4" placeholder="bijv. 2580"/>
+    <button class="btn btn-primary" id="saveBtn">Opslaan</button>
+    <span id="savedMsg" class="hint" style="font-weight:1100;"></span>
+  </div>
+
+  <div class="stage" style="margin-top:14px;"><div class="question">Profielen</div><p class="hint">Voor meerdere kinderen.</p></div>
+  <div class="row" style="margin-top:12px;">
+    <select id="profileSel"></select>
+    <button class="btn btn-ghost" id="setActiveBtn">Actief</button>
+    <button class="btn btn-danger" id="delBtn">Verwijder</button>
+    <span class="spacer"></span>
+    <input id="newName" placeholder="Nieuwe naam"/>
+    <button class="btn btn-secondary" id="addBtn">+ Toevoegen</button>
+  </div>
+  <div class="toast" id="toast"></div>
+</div>
+
+</div>
+<script src="./assets/app.js"></script>
+<script>
+const state=loadState();
+const PIN_KEY="vlotvast_pin_v6";
+function getPin(){ return localStorage.getItem(PIN_KEY) || "1234"; }
+function setPin(v){ localStorage.setItem(PIN_KEY, v); }
+
+const lockCard=document.getElementById("lockCard");
+const settingsCard=document.getElementById("settingsCard");
+const lockToast=document.getElementById("lockToast");
+const toast=document.getElementById("toast");
+
+function setToast(el,kind,text){ el.className="toast show "+(kind==="good"?"good":"bad"); el.textContent=text; }
+function showSettings(){ settingsCard.style.display="block"; lockCard.style.display="none"; render(); populateVoices(); }
+
+document.getElementById("unlockBtn").addEventListener("click", ()=>{
+  const v=document.getElementById("pinInput").value.trim();
+  if(v===getPin()) showSettings(); else setToast(lockToast,"bad","Pincode klopt niet.");
+});
+
+function render(){
+  const active=state.profiles.find(p=>p.id===state.settings.activeProfileId);
+  document.getElementById("pillProfile").textContent="👤 Actief: "+(active?.name||"");
+  document.getElementById("rounds").value=String(state.settings.sessionRounds ?? 8);
+  document.getElementById("stickRule").value=state.settings.requireGoodForSticker ? "1":"0";
+
+  const psel=document.getElementById("profileSel");
+  psel.innerHTML="";
+  state.profiles.forEach(p=>{const o=document.createElement("option");o.value=p.id;o.textContent=p.name;psel.appendChild(o);});
+  psel.value=state.settings.activeProfileId;
+  saveState(state);
+}
+
+function populateVoices(){
+  if(!("speechSynthesis" in window)) return;
+  const sel=document.getElementById("voiceSel");
+  const voices=speechSynthesis.getVoices ? speechSynthesis.getVoices():[];
+  const nl=voices.filter(v=>(v.lang||"").toLowerCase().startsWith("nl"));
+  sel.innerHTML='<option value="">Automatisch</option>';
+  nl.forEach(v=>{const o=document.createElement("option");o.value=v.name;o.textContent=v.name+" ("+v.lang+")";sel.appendChild(o);});
+  sel.value=state.settings.voiceName || "";
+}
+if("speechSynthesis" in window){ speechSynthesis.onvoiceschanged=()=>{try{populateVoices();}catch(e){}}; try{speechSynthesis.getVoices();}catch(e){} }
+
+document.getElementById("pickSiriBtn").addEventListener("click", ()=>{
+  const pick=autoPickSiriFemale();
+  if(pick){ state.settings.voiceName=pick; saveState(state); populateVoices(); setToast(toast,"good","Gekozen: "+pick); }
+  else setToast(toast,"bad","Geen NL-stem gevonden.");
+});
+document.getElementById("testVoiceBtn").addEventListener("click", ()=>{ speakNL("Test: dit is de stem.", state.settings.voiceName); });
+
+document.getElementById("saveBtn").addEventListener("click", ()=>{
+  const np=document.getElementById("newPin").value.trim();
+  if(np){
+    if(!/^\d{4}$/.test(np)){ document.getElementById("savedMsg").textContent="Pincode moet 4 cijfers zijn."; return; }
+    setPin(np);
+  }
+  state.settings.sessionRounds=parseInt(document.getElementById("rounds").value,10);
+  state.settings.requireGoodForSticker=(document.getElementById("stickRule").value==="1");
+  const vsel=document.getElementById("voiceSel").value;
+  state.settings.voiceName=vsel || null;
+  saveState(state);
+  document.getElementById("savedMsg").textContent="Opgeslagen.";
+  setTimeout(()=>document.getElementById("savedMsg").textContent="", 1500);
+  setToast(toast,"good","Instellingen opgeslagen.");
+});
+
+document.getElementById("setActiveBtn").addEventListener("click", ()=>{
+  const id=document.getElementById("profileSel").value;
+  setActiveProfile(state,id); render(); setToast(toast,"good","Actief profiel ingesteld.");
+});
+document.getElementById("addBtn").addEventListener("click", ()=>{
+  const name=document.getElementById("newName").value.trim();
+  if(!name) return;
+  const id="p"+Math.random().toString(16).slice(2,8);
+  state.profiles.push({id,name});
+  state.data[id]={stickers:[],sessions:{completed:0,good:0},stats:{numbers:{},letters:{}}};
+  setActiveProfile(state,id);
+  document.getElementById("newName").value="";
+  render(); setToast(toast,"good","Profiel toegevoegd.");
+});
+document.getElementById("delBtn").addEventListener("click", ()=>{
+  if(state.profiles.length<=1){ setToast(toast,"bad","Je moet minstens 1 profiel hebben."); return; }
+  const id=document.getElementById("profileSel").value;
+  if(!confirm("Profiel verwijderen? (ook stickers en voortgang)")) return;
+  state.profiles=state.profiles.filter(p=>p.id!==id);
+  delete state.data[id];
+  if(state.settings.activeProfileId===id) state.settings.activeProfileId=state.profiles[0].id;
+  saveState(state); render(); setToast(toast,"good","Profiel verwijderd.");
+});
+document.getElementById("resetAllBtn").addEventListener("click", ()=>{
+  if(!confirm("Alles wissen op dit apparaat?")) return;
+  localStorage.removeItem(STORE_KEY);
+  localStorage.removeItem(PIN_KEY);
+  window.location.reload();
+});
+</script></body></html>
+
